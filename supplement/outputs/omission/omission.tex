@@ -1,0 +1,1314 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathpazo}
+\usepackage[scaled=.92]{helvet}
+\usepackage{microtype,booktabs,xcolor}
+\setlength{\textwidth}{6.35in}
+\setlength{\textheight}{8.55in}
+\setlength{\footskip}{20pt}
+\setlength{\oddsidemargin}{.075in}
+\setlength{\topmargin}{-\headheight}
+\addtolength{\topmargin}{-\headsep}
+\addtolength{\topmargin}{.05in}
+\definecolor{ink}{RGB}{28,47,80}
+\definecolor{sea}{RGB}{0,96,93}
+\usepackage[colorlinks=true,linkcolor=ink,citecolor=sea,urlcolor=sea,
+ pdfauthor={Jiachen Ren},pdftitle={Omitting a word from a two-valued circuit}]{hyperref}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\E}{\mathbb E}
+\newcommand{\F}{\mathcal F}
+\newcommand{\Pp}{\mathcal P}
+\newcommand{\Qq}{\mathcal Q}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\PP}{\mathsf P}
+\newcommand{\BPP}{\mathsf{BPP}}
+\newcommand{\RP}{\mathsf{RP}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\poly}{\mathrm{poly}}
+\newcommand{\Om}{\mathsf{Omit}_2}
+\newcommand{\im}{\operatorname{im}}
+\newcommand{\sat}{\mathsf{CircuitSAT}}
+
+\newcommand{\cA}{\mathcal A}
+\newcommand{\bits}{\{0,1\}}
+\newcommand{\bb}{\mathbb}
+\newcommand{\llog}{\log_2}
+\newcommand{\head}[1]{\par\medskip\noindent{\sffamily\bfseries\color{ink}#1}\enspace}
+\newcommand{\doi}[1]{\href{https://doi.org/#1}{doi:#1}}
+\newcommand{\refnamefont}[1]{\textsf{\bfseries\color{ink}#1}}
+\newcommand{\sect}[1]{\section{\texorpdfstring{\refnamefont{#1}}{#1}}}
+\setlength{\emergencystretch}{1.6em}
+\raggedbottom
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+\begin{document}
+\setlength{\abovedisplayskip}{8pt plus 1pt minus 1pt}
+\setlength{\belowdisplayskip}{8pt plus 1pt minus 1pt}
+\thispagestyle{empty}
+\noindent{\sffamily\bfseries\fontsize{21}{24}\selectfont\color{ink}
+Omitting a word from a two-valued circuit\par}
+\vspace{7pt}
+\noindent{\color{sea}\rule{.125\textwidth}{1.6pt}}\par
+\smallskip\noindent{\sffamily\bfseries Jiachen Ren}\par
+\smallskip\noindent{\small Southwest Petroleum University, China\quad
+\href{https://orcid.org/0009-0003-6606-5413}{ORCID 0009-0003-6606-5413}}\par
+\smallskip\noindent{\small\sffamily\color{sea}17 December 2026}\par
+
+
+\begin{abstract}
+A circuit on $r$ inputs has $k=\max\{2,\lceil\log_2(r+2)\rceil^2\}$ output bits
+and takes at most two distinct values. Find any word outside its image.
+A uniform guess fails with probability at most $2^{1-k}$. We show that a
+deterministic polynomial-time algorithm for this task exists exactly when
+$\PP=\NP$. A polynomial-time algorithm that can reduce the error to
+$2^{-t}$ at cost polynomial in the description length and $t$ exists exactly
+when $\NP=\RP$. The same characterization holds for pseudodeterministic
+algorithms. Polynomial-size circuits for the task are equivalent to
+$\NP\subseteq\PP/\poly$. These conditions have distinct consequences
+for witness search and the polynomial hierarchy. The common reduction
+uses at most eight levels of calls inside circuits. It turns a missing word into a constraint on a
+hidden vector of satisfiability answers and recovers that vector through
+short guesses. A relativized separation explains the role of access to the
+solver's implementation. We identify the finite arguments checked in Lean
+and the parts of the uniform simulation proved in the text.
+\end{abstract}
+
+\sect{What does a missing word tell us?}
+\label{sec:intro}
+For a circuit that returns either $0000$ or $1011$, fourteen answers to our
+question are equally acceptable. Reporting $0110$ tells us little about
+either value. Suppose, however, that the two outputs are zero and a hash
+of a hidden string. We get to choose the hash. For every choice, the reply
+rules out one possible hash value of the \emph{same} string. The aggregate
+constraint can be much stronger than any one reply.
+
+This observation grew out of a question about using an approximation
+algorithm inside a verifier. If we can ask for approximate answers to
+instances of our choice, do we also get the power of a verifier that
+computes such answers on its still unknown input? A census of positive
+answers turns this distinction into a search problem with an unusually
+simple promise. We use the census to expose a hidden string, hashing to
+confine its restrictions, and a second application of the solver to search
+those restrictions. The second application needs access to the first
+one on inputs that are themselves supplied on wires.
+
+\head{The problem.}
+Write $k(r)=\max\{2,\lceil\llog(r+2)\rceil^2\}$. An instance of $\Om$ is an
+explicit Boolean circuit $C:\bits^r\to\bits^{k(r)}$. A legal reply is a
+$k(r)$-bit word $y$ satisfying
+\[
+                  |\im C|\le 2\quad\Longrightarrow\quad y\notin\im C .
+\]
+This convention makes the relation total and lets a reduction use
+off-promise instances. Algorithms must run within the stated bound on
+every description and every random tape. The input length is the full
+description length $v$, which can be much larger than $r$. All gates,
+inputs, outputs and argument wires are explicit. We use a topologically
+ordered gate list, with length-prefixed binary fields and an ordered
+output list. Reject an impossible length before allocating its field.
+A solver's malformed output is replaced by the all-zero word. Logs
+are binary.
+
+A \emph{reliable} algorithm accepts also $1^t$ and fails with probability
+at most $2^{-t}$ on every instance, in time polynomial in $v+t$.
+This is the dyadic form of $\mathsf{FBPP}_{\log}$ of Aaronson,
+Buhrman and Kretschmer \cite[Section~5]{abk}.
+A \emph{pseudodeterministic} algorithm returns a particular legal word
+depending on the instance with probability at least $2/3$. We may impose
+canonicity even off promise. Our sufficiency proof uses it only on the
+promise. A nonuniform solver has one circuit of size polynomial in $v$
+for each length $v$. Outputs can be padded, with the appropriate number
+of bits read from the header.
+
+\begin{theorem}\label{thm:main}
+The following characterizations hold for two-valued omission.
+\begin{center}
+\normalfont
+\begin{tabular}{@{}ll@{}}
+\toprule
+Solver for $\Om$ & Equivalent condition\\
+\midrule
+Deterministic polynomial time & $\PP=\NP$\\
+Reliable randomized polynomial time & $\NP\subseteq\BPP$\\
+Pseudodeterministic polynomial time & $\NP=\RP$\\
+Polynomial-size circuits & $\NP\subseteq\PP/\poly$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The two middle conditions are equivalent. All four statements relativize
+when the input circuits, algorithms and simulations have the same base
+oracle. In the last line the advice may depend on the base oracle.
+\end{theorem}
+
+The first line concerns the existence of an algorithm, with no promised
+bound on its polynomial degree. The last concerns an entire sequence of
+circuits, with no uniform procedure to find them. In the middle lines the
+difference between a correct answer and a repeatable answer matters.
+A fresh random guess succeeds almost always at large $r$, even if the two
+image points are concealed exceptionally well. It offers no way to select
+a good answer from a list of repeated trials. Checking that a given word
+is absent is coNP-complete even on the promise. For hardness, output
+$0^k$ on a rejecting input and a fixed nonzero word $u$ on an accepting
+input, and ask whether $u$ is absent.
+
+\head{How the same reduction gives four results.}
+Fix a base oracle $A$. At level one a table answers omission queries on
+$A$-circuits. At level $i$ the submitted circuits may in addition contain
+gates for tables at levels strictly below $i$. A table is a fixed function
+of the description, with arbitrary legal choices, and need only agree
+with itself on repetitions. A gate takes a level tag, a self-delimiting
+description and a bit index, with optional zero padding. Its address
+is strictly longer than the embedded description. Parsing and the
+answer ignore this padding. Invalid requests return zero. A base
+query is charged for its entire address. The outer
+algorithm can ask polynomially many adaptive questions. Depth measures
+nesting \emph{inside} a question.
+
+\begin{theorem}\label{thm:nest}
+One deterministic polynomial-time algorithm with oracle access to
+$A,B_1,\ldots,B_8$ decides $\sat^A$ for every base oracle $A$ and every
+legal family of tables $B_1,\ldots,B_8$ over $A$. It also finds a
+witness on every positive input. The same bound applies to all
+restrictions of an input obtained by fixing a prefix.
+\end{theorem}
+
+We prove Theorem~\ref{thm:nest} before eliminating the tables. The
+quantifier over all legal choices is important. It allows each level to
+use a different implementation. It also lets us choose the reliability of
+a randomized implementation after the preceding levels have been built.
+
+\sect{Related problems and the prior boundary}
+\label{sec:prior}
+\head{Range avoidance.}
+Kleinberg, Korten, Mitropolsky and Papadimitriou
+\cite[Theorem~1]{kkmp} reduce search to finding a hole when the domain
+has one fewer point than the codomain. Their circuit can have just one
+hole. Ordinary $\mathsf{Avoid}$ is given an expanding circuit, usually
+with $r+1$ outputs. Ghentiyala, Li and Stephens-Davidowitz
+\cite[Theorems~1.1 and~1.4]{gls} bound the power of ordinary adaptive
+reductions to that task and give an image-size test with additive gap
+measured against $2^r$. When $k=o(r)$ that gap can exceed $2^k$.
+In the heavy avoidance problem of Lu, Oliveira, Ren and Santhanam
+\cite[Definition~2.2]{lors}, the output must have probability below a
+specified threshold. On our promise the threshold $2^{-r}$ gives
+exactly omission. For $r>k$ this threshold need not admit a solution
+on unrestricted circuits. Li and Yang \cite[Definition~4]{ly} also
+study maps into shorter words. For all sufficiently large $r$, take
+$\kappa=r-k+1>0$. Their generalized problem permits an output with
+fewer than $2^\kappa$ preimages. An image point with a single preimage is
+then a valid answer. Losing precisely such a point would invalidate our
+census argument. We obtain no hardness result for ordinary $\mathsf{Avoid}$.
+
+\head{Comparing several answers at once.}
+Membership comparability asks for one word unequal to the vector of true
+membership bits. Arvind and Tor\'an \cite{at} connect logarithmic
+approximability of SAT to functional query compression. Leitmeir
+\cite{leit} gives a preprint proof that the corresponding functional
+collapse implies $\PP=\NP$. We make no priority claim for that
+logarithmic implication. The polynomial encoding and reconstruction
+go back to Sivakumar \cite{siv}, as explained by Ben Daniel
+\cite[Proposition~2.3 and Remark~2.4]{bd}. Guruswami and Sudan
+\cite[Section~6.2]{gs} relate comparability to decoding with one
+forbidden symbol per position. Ben Daniel \cite[Theorem~1.4, Lemma~2.2 and
+Corollary~11.6]{bd} studies comparability at polylogarithmic arity,
+uses polynomial reconstruction, and gives a relativized obstruction
+to a general polynomial-time conclusion from the comparator alone.
+The size convention is decisive here. A comparator's arity can grow with
+the length of the formulas being compared. Our output length depends
+only on the number of free inputs of the submitted circuit. Compiling
+earlier algorithms into it may greatly increase its description length
+while leaving those inputs untouched.
+
+\head{Using a search oracle inside a circuit.}
+Ghentiyala and Li \cite[Definitions~3.5--3.8]{gl} develop nested
+search gates with consistency across repeated requests in TFNP.
+In our setting a single table acts on all possible inputs of a
+submitted circuit. A transcript for one evaluation need not determine
+the image. Even testing illegality on the promise can require finding
+a preimage. The reduction below exploits precisely this dependence on
+all evaluations.
+
+\head{Pseudodeterminism.}
+Goldreich and Tell \cite[Section~3.3]{gt} study, among other cases,
+relations with two efficiently specified candidate answers. They also
+give a diagonal example with two valid answers among three and
+describe the extension to one forbidden word in larger alphabets
+\cite[Proposition~3.7 and footnote~13]{gt}. Our relation
+has at most two \emph{forbidden} words on the promise, specified implicitly
+by a circuit. Aaronson, Gur and Li \cite{agl} and Ben-David and Ebtehaj
+\cite{be} exhibit related gaps in query models with hidden strings.
+The issue here is how an efficient implementation of the solver can
+change the power of a reduction that sees circuit descriptions.
+
+\sect{A census and a family of exclusions}
+\label{sec:census}
+We give the finite construction first. Choose an integer $\ell\ge512$
+and pad the verifier to $n=2^\ell$ free bits. Write $v\ge n$ for its
+description length. The verifier may use the base oracle and a fixed
+prefix of the available tables. The following parameters depend only
+on $n$.
+\begin{align}
+ Q&=64n^5, & j&=Q^2(n+1), &s&=n^{16}, & q&=s^5,\label{eq:outer}\\
+ r&=n^{60},& K&=k(r)=(60\ell+1)^2,&m&=8192(K+7),& L&=s^2 .
+ \label{eq:inner}
+\end{align}
+We use one field of size $Q$ for finding witnesses and a second of size
+$q$ for reconstructing answers. Both sizes are powers of two. All field
+elements have fixed binary coordinates. Trial division over binary
+polynomials finds an irreducible polynomial of either degree in time
+polynomial in $n$ \cite{ln}. We take the first monic irreducible in binary coefficient order and
+identify each residue with its coefficient word, low degree first.
+The constants in this proof are deliberately large.
+
+Consider an ordered batch of $j$ explicit predicate circuits $B_i$ on
+$n$ bits, over the base oracle and the allocated tables. Each has
+size polynomial in $v+n$. We use the parallel census technique
+\cite[Sections~2--3]{gh} to expose all positive answers at one count. Let $z_i^*=1$ precisely
+when $B_i$ has a witness. The reduction will need this entire vector
+but will be unable to identify it directly. Encode $z$ by
+$p_z(X)=\sum_{i=0}^{j-1} z_i X^i$ in $\bb F_q[X]$.
+
+\begin{lemma}\label{lem:census}
+For every $m$-set $U\subseteq\bb F_q$ and every binary linear map $H$
+from encodings of $\bb F_q^U$ to $\bits^K$, one call at the next level
+for each $c\in\{0,\ldots,j\}$ gives words $e(c,U,H)$ satisfying
+\[
+ e(c_*,U,H)\ne H(p_{z^*}|_U),\qquad c_*=\sum_i z_i^* .
+\]
+\end{lemma}
+\begin{proof}
+Use $j$ blocks, each consisting of a flag and an $n$-bit witness.
+Require exactly $c$ flags, require each flagged witness to pass its
+predicate, and require all remaining padding bits to be zero.
+This fits in $r$ bits since $j(n+1)\le r$. Output $0^K$ on failure
+and $H(p_z|_U)$ on success, where $z$ is the flag vector. At $c_*$ the
+successful flags form a subset of the true flags of the same size,
+hence coincide with them. Simultaneous witnesses exist because the
+blocks are disjoint. The image thus has at most two elements and
+contains the hashed restriction, even if it is zero. At other counts
+we use only the fact that replies are fixed.
+\end{proof}
+
+Take $d=2^{36}\ell^3$. Encode an ordered block of field values in
+$d$ bits, in site order, with zeros at unused high positions. Use all
+$K$-by-$d$ binary matrices for $H$. For each $c,U$ define
+\begin{equation}\label{eq:S}
+ S_U=\{w\in\bb F_q^U:\ \forall H,\ H(w)\ne e(c,U,H)\}.
+\end{equation}
+Here and below the dependence on $c$ is suppressed. Only membership
+tests on particular words are needed.
+
+Fix one deterministic construction of the description from the ordered
+batch (including its literal history), $c$, the increasingly ordered
+sites of $U$, and $H$. In particular, it contains no tag for the
+withheld site, candidate completion, or calling test. Even unused gates
+must be independent of that context. Thus all these tests see the same
+$S_U$ for a given batch and count. Equivalent circuits written
+differently could receive different answers.
+
+\begin{lemma}\label{lem:hash}
+At every count, $|S_U|\le (2^K-1)^2$. At the true count each $S_U$
+contains $p_{z^*}|_U$.
+\end{lemma}
+\begin{proof}
+Put $M=2^K$ and $a=|S_U|$. A uniformly random matrix sends two
+distinct words to the same value with probability $1/M$. Indeed a
+single nonzero coordinate of their difference determines one column
+once the other columns have been chosen. The expected number of ordered
+collisions on distinct words is $a(a-1)/M$. Every matrix uses at most
+$M-1$ values on $S_U$. Cauchy--Schwarz on its fiber sizes gives at
+least $a^2/(M-1)-a$ such collisions. Comparison gives the claim for
+$a>0$, and the empty case is immediate. The last assertion follows from
+Lemma~\ref{lem:census}.
+\end{proof}
+
+The bound here is deliberately elementary. The linear surjection
+theorem of Alon et al.\ \cite[Theorem~2]{alon} implies the stronger
+$O(K2^K)$ bound, since no matrix maps $S_U$ onto all $2^K$ values.
+We need only $\log |S_U|=O(K)$ when the set is nonempty.
+
+\sect{Recovering a long answer vector from a short index}
+\label{sec:short}
+
+We will ask short quantified questions. One level permits testing
+existence of a binary string of a prescribed short length satisfying a
+deterministic predicate. A universal question uses the complement.
+Between levels the algorithm may do polynomial-time work and ask
+polynomially many adaptive questions of smaller depth. A question at
+this point is a specification. Section~\ref{sec:compile} implements
+these specifications with omission tables.
+
+\begin{lemma}[Approximate counting]\label{lem:count}
+Let $S$ be a subset of a universe with an injective $d$-bit encoding
+with polynomial-time recognition of valid codes and polynomial-time decoding. There is
+a deterministic estimate satisfying $|S|/256\le \widehat c(S)\le |S|$.
+It uses three short quantifier levels above the membership predicate,
+each with at most $8d^3$ guessed bits for $d\ge1$.
+\end{lemma}
+\begin{proof}
+For $0\le b\le d$ test whether some tuple of $2(b+1)$ affine maps
+$\bits^d\to\bits^b$ has the following property. Each bin is hit by
+an element of $S$ under at least $b+1$ of the maps, that is,
+\[
+   \forall y\in\bits^b,\quad
+   |\{i:\exists x\in S,\ H_i(x)=y\}|\ge b+1.
+\]
+The witnesses may differ across maps. Guess the matrices
+and shifts, universally choose a bin, and, for each map, ask whether the
+bin has a preimage in $S$. The last tests are separate calls at the
+same level. The tuple uses $2(b+1)b(d+1)\le8d^3$ bits. Double counting
+bin hits shows that passing requires $2^b\le 2|S|$.
+
+If $|S|\ge64\cdot2^b$, the number of preimages of a fixed bin under a
+random affine map has mean $\mu=|S|/2^b$ and variance at most $\mu$.
+The random shift gives uniform marginals, and the matrix calculation
+in Lemma~\ref{lem:hash} gives pairwise independence. Thus the miss
+probability is at most $1/64$. In $2(b+1)$ independent trials the
+probability of at least $b+1$ misses is bounded by
+$2^{2(b+1)}64^{-(b+1)}=16^{-(b+1)}$. A union bound over $2^b$ bins
+gives a passing tuple. The actual procedure only tests existence.
+
+Return zero for the empty set. Otherwise $b=0$ passes. Take the largest
+passing $b$ and return $2^{b-1}$. If $b<d$, failure at $b+1$ gives
+$|S|<128\cdot2^b$. For $b=d$ use $|S|\le2^d$. No monotonicity of the
+test is needed.
+\end{proof}
+
+\head{Predicting one missing symbol.}
+Fix $c,U$ and put $S=S_U$. Abstractly one can orient each fiber of
+words agreeing off one coordinate toward a list of symbols, as in
+one-inclusion list prediction \cite[Lemma~A.1]{pab}. Here even
+enumerating the vertices of such a graph can exceed the time bound.
+We need a rule evaluated from membership tests on an implicit set.
+Give a word $v$ the weight
+\[
+       w(v)=\sum_{z\in S}s^{m-\operatorname{dist}(v,z)},
+\]
+where distance counts unequal symbols. Obtain $E(v)$ by counting pairs
+$(z,i)$ with $z\in S$ and $0\le i<s^{m-\operatorname{dist}(v,z)}$.
+Use Lemma~\ref{lem:count} for $v\in S$ and set $E(v)=0$ otherwise.
+The bit cost of a pair before padding is at most
+$m(\llog q+\llog s)=96\ell m\le d$. We have $E(v)\le w(v)$ everywhere
+and $E(v)\ge w(v)/256$ on $S$. With all positions except $u$ known,
+try every symbol and take the $L$ completions with largest estimate,
+breaking ties by the same field order throughout.
+
+\begin{lemma}[Prediction]\label{lem:predict}
+For every $v\in S$, the rule misses $v_u$ at fewer than $m/4$ positions.
+\end{lemma}
+\begin{proof}
+Sample $z\in S$ with probabilities proportional to its contribution to
+$w(v)$. The term $z=v$ contributes $s^m$. With $t=m/8192+1$,
+\[
+ \Pr[\operatorname{dist}(v,z)\ge t]\le (2^K-1)^2s^{-t}\le1/8192,
+ \qquad \E\operatorname{dist}(v,z)\le m/4096.
+\]
+Here $s\ge4096$ and $m/8192=K+7$. The expectation bound uses
+$t-1$ on the complementary event and $m$ on the tail.
+
+Let $a$ be the number of misses. At each missed position, all $L$
+selected alternatives differ from $v$ there and have true weight at
+least $w(v)/256$. Sum their weights and interchange the sums. For fixed
+$z$, at a position matching $v$ each alternative divides its contribution
+by $s$. At a differing position at most one alternative multiplies the
+contribution by $s$ and the others leave it unchanged. Dividing by $w(v)$
+gives
+\[
+ \frac{aL}{256}\le \frac{mL}{s}+(s+L)\E\operatorname{dist}(v,z),
+ \quad
+ \frac{a}{m}\le256\left(\frac1s+\frac{1+1/s}{4096}\right)<\frac14 .
+\]
+All comparisons use the same $S_U$, even when different coordinates are
+withheld. No consistency among the false labels of different blocks is
+assumed.
+\end{proof}
+
+\begin{lemma}[Short index]\label{lem:index}
+At most four short quantifier levels and the next omission table suffice
+to evaluate a map from $d$-bit indices to $j$-bit vectors whose image
+contains the true batch vector. The deterministic work between tests is
+polynomial in $v+n$.
+\end{lemma}
+\begin{proof}
+Work at the true census. Choose an $m$-set $U$ uniformly and remove a
+uniform member $u$. Equivalently, choose a uniform $(m-1)$-set $T$,
+then a uniform $u$ \emph{outside} $T$. By Lemma~\ref{lem:predict}
+some $T$ with its true values predicts successfully at more than
+three quarters of the remaining positions. The index stores the
+census and those $m-1$ point--value pairs. At points of $T$ use the
+recorded values and elsewhere form the predicted lists using $T\cup\{u\}$.
+The resulting set $P$ of at most $qL$ point--value pairs contains more
+than $q/2$ points on the graph of $p_{z^*}$, since $4m\le q$.
+
+We give details of the polynomial reconstruction to specify the
+computational requirement of the decoder \cite{sudan,rr}. We have
+$j=4096n^{10}(n+1)\le8192n^{11}\le s$, so $\deg p_{z^*}\le s$.
+Put
+$D=\lfloor q/3\rfloor$. There are at least
+$(D+1)(\lfloor D/s\rfloor+1)/2>qL$ monomials $X^iY^j$ with
+$i+sj\le D$. To count them, reflect the rectangle
+$[0,D]\times[0,\lfloor D/s\rfloor]$ in its center. Every excluded
+lattice point reflects into the allowed triangle. The strict inequality
+follows from $q>18s^3$. By linear elimination find a nonzero polynomial
+$R$ on these monomials vanishing on $P$. If $\deg p\le s$ and more than
+$D$ pairs agree with $p$, then $R(X,p(X))$ has degree at most $D$ and
+more than $D$ distinct roots. Thus it vanishes identically. There are
+at most $\lfloor D/s\rfloor$ such $p$, by considering $R$ over
+$\bb F_q(X)$.
+
+Here is an explicit root enumeration. Remove the common power of $X$
+from the coefficients of $R$. For each root $a$ of its now nonzero
+specialization at $X=0$, substitute $Y=a+XY'$ and strip again.
+If $a$ has multiplicity $b$, the coefficient of $(Y')^b$ after
+substitution has $X$-order exactly $b$. Higher powers have order
+strictly greater than $b$. Consequently the child's specialization
+has degree at most $b$. Each level has total specialized degree at
+most the original $Y$-degree and the number of children is at most
+that same bound. Test all $q$ symbols at a node. At depth $s+1$,
+verify each polynomial directly against $P$. Every desired root
+follows a branch, since its next coefficient is a root of the current
+specialization. Each substitution raises $X$-degree by at most the
+original $Y$-degree. All operations therefore have polynomial cost.
+
+Keep the distinct roots agreeing with more than $D$ pairs.
+Sort by an injective key consisting of degree
+and the base-$q$ numeral of the coefficients through that degree,
+taking degree zero for the zero polynomial. For definiteness combine
+the two nonnegative integers $a,b$ into $b^2+a$ for $a<b$ and
+$a^2+a+b$ otherwise. Store a final list position in the index. The
+number of triples is bounded by
+\[
+       (j+1)(q^2)^{m-1}(\lfloor D/s\rfloor+1)\le 2^d.
+\]
+Use mixed-radix ranks. For a pair with right radix $M$ the rank is
+$Mx+y$, and a vector uses its first entry as the low digit. The decoder gives unused ranks the zero vector.
+Reject them in existential tests. Repeated sites use their first
+recorded value. For a smaller block, use its actual size in the
+weight exponent and zero-pad the block. A position beyond the list
+yields the zero polynomial. Read a coefficient as one exactly when it
+is the field unit. Nothing depends on accurate predictions for
+malformed lists. The true root has a valid position using distinct
+sites, and its first $j$ coefficients give the desired vector.
+
+The universal matrix test in~\eqref{eq:S} costs one quantifier. Counting
+adds three. Each interpolation and list operation runs on polynomially
+many explicit pairs. In particular the algorithm never enumerates the
+$2^d$ possible indices.
+\end{proof}
+
+\sect{From an implicit list to a witness}
+\label{sec:grid}
+For a possible witness $x\in\bits^n$ use the graph
+\[
+        G_x=\{(u,p_x(u)):u\in\bb F_Q\}
+\]
+in a $Q$-by-$Q$ grid, now over the smaller field. Distinct graphs
+intersect in at most $n$ cells because the coefficient vectors differ.
+Let $W$ denote the current surviving witnesses, initially all accepting
+inputs. The representation of $W$ is the original verifier together
+with a history of groups of cells. A witness survives when its graph
+meets every group. This representation is essential to the cost bound.
+
+\head{A batch.}
+For each cell ask whether any surviving graph contains it. For each
+cell and each input bit ask the same question with that bit required to
+be one. This is exactly $j=Q^2(n+1)$ predicates on the original $n$
+bits. An answer vector specifies a support and a candidate input at
+each cell. Apply Lemma~\ref{lem:index}. If any decoded candidate at
+any cell passes the \emph{original} verifier, accept. This uses one
+existential index test above decoding, with a deterministic scan of all
+cells. A false vector cannot cause false acceptance. If exactly one
+survivor uses some cell, the true vector recovers it bit by bit.
+
+\begin{lemma}[Density and termination]\label{lem:grid}
+If $W$ is nonempty and has no singleton cell, then $|W|\ge Q/n$
+and the union of its graphs has size at least $Q^2/(2n)$. Under those hypotheses, if each
+survivor hits $T$ disjoint groups with union of size at most $Q/2$,
+then $T^2\le 2nQ$.
+\end{lemma}
+\begin{proof}
+Put $w=|W|$ and let $a_e$ count surviving graphs at cell $e$.
+The intersection bound gives
+\[
+     \sum_e a_e=wQ,\qquad
+     \sum_e a_e(a_e-1)\le w(w-1)n .
+\]
+With no singleton the second sum dominates the first, giving $w\ge Q/n$.
+Then $\sum_e a_e^2\le wQ+w^2n\le 2nw^2$, so Cauchy--Schwarz gives
+the support bound. On the union of the groups the incidence count
+is at least $wT$. Applying Cauchy--Schwarz there gives even
+$w^2T^2\le (Q/2)2nw^2$. The stated weaker bound suffices.
+\end{proof}
+
+\head{Choosing the next group.}
+Let $H$ be the union of earlier groups. Retain all indices with decoded
+support of size at least $Q^2/(2n)$, counting indices with identical
+supports separately. While $|H|\le Q/2$, each retained support has
+at least $Q^2/(4n)$ cells outside $H$. If there are $f>0$ still unhit
+indices, averaging gives a fresh cell hitting at least $f/(4n)$.
+Estimate each fresh cell's count by Lemma~\ref{lem:count}, using the
+$d$-bit index as the object counted. Choose a cell of largest estimate.
+It hits at least $f/(1024n)$ indices. Break ties in fixed order and
+exclude hit indices from subsequent counts. Stop if none remain.
+With $B=n^2$ choices the number left is at most
+\[
+                2^d(1-1/(1024n))^{B}
+                \le 2^d\exp(-n/1024)<1 .
+\]
+This uses $d<n/1024$. If the initial retained family is empty and the
+candidate test failed, reject. Otherwise add the chosen group to the
+history. Every surviving nonempty family without a singleton has a
+retained true index, so the new group preserves nonemptiness.
+
+Use $T=\lfloor Q/(2B)\rfloor$ stages and one last candidate test.
+Enforce the $B$ and $T$ limits even on inconsistent replies. An empty
+retained family can also be processed with an empty group, since
+in this case a failed candidate test implies that there is no survivor.
+The groups are disjoint, with total size at most $Q/2$.
+Since $T\ge Q/(4n^2)$ and $Q=64n^5$, we have $T^2>2nQ$.
+Lemma~\ref{lem:grid} forces a singleton in any nonempty terminal
+family. Reject if no candidate passes. This proves exact decision.
+To find a witness one may simply fix successive input bits by decision,
+with the original bound on free inputs retained by padding.
+
+\head{Why stages do not accumulate quantifiers.}
+The current group prefix and the previous groups are explicit lists.
+To check a proposed witness against them one evaluates its polynomial
+and checks the listed cells. The verifier never reruns the procedure
+that chose a group. The same holds for excluding indices already hit
+during the greedy scan. Two histories defining the same survivor set
+may yield different circuit descriptions and different replies. The
+argument requires only that each batch retains its own true index.
+Each of the polynomially many stages uses decoding at depth four,
+an existence test at depth five, and count estimates at depth at
+most seven.
+
+\sect{Compiling the short tests}
+\label{sec:compile}
+
+\head{Sizes.}
+Here are explicit bounds for the two changes of scale. They use full
+binary matrices and independent repetitions so that no expander
+construction is needed. For $\ell\ge512$,
+\[
+ m\le 2^{25}\ell^2,\quad 80\ell(2m+2)\le d,\quad
+ 96\ell m\le d,\quad K\le d,\quad d<2^\ell/1024 .
+\]
+The second inequality pays for an index since $j+1\le q$ and
+$\lfloor D/s\rfloor+1\le q$. The third pays for the weighted counts.
+The bounds follow by substitution and $2^{160}\ell^9\le 2^\ell$,
+which holds at $512$ and persists since
+$((\ell+1)/\ell)^9\le(17/16)^9<2$. They also give $4m\le q$.
+A single guess, including the tuple of matrices in a count test,
+has at most
+\[
+        g(\ell)=2^{112}\ell^9
+\]
+bits. Indeed $8d^3\le g(\ell)$. Integers in the counts and weights
+have polynomial bit length. Comparing estimates needs only integer
+arithmetic after doubling both sides.
+
+Put $\ell'=112+9(\lfloor\llog\ell\rfloor+1)$. Pad a short guess to
+$2^{\ell'}$ bits, ignoring extra bits. This length is at least $g(\ell)$
+and at most a constant times $g(\ell)$. For $\ell\ge 2^{512}$ put
+$u=\lfloor\llog\ell\rfloor$. Then $\ell'\le16u$ and
+\[
+           g(\ell')\le2^{112}(16u)^9
+                    \le2^{160}u^9\le2^u\le\ell .
+\]
+Thus after the second step the innermost existential predicate can be
+tried on all its strings in at most $2^\ell=n$ evaluations. This
+exhaustion uses the actual guess length. It does not enumerate all
+padded strings at a new third scale. For $\ell<2^{512}$ one may
+exhaust the padded input. This is a fixed finite cutoff on the
+number of bits, regardless of the verifier description length. These
+bounds establish asymptotic polynomial time only.
+
+\begin{proof}[Proof of Theorem~\ref{thm:nest}]
+Pad the original witness length up to the next power of two, with at
+least two inputs. Retain the original size as an explicit bound throughout.
+We describe the cost of eliminating one block of short quantifiers.
+
+At each depth the input to a test consists of a prefix restriction,
+a literal history and a fixed list of parameters for its kind of
+question. These include a block and word, a map or tuple, a bin, or a
+set of previously hit cells, as applicable. Store a set of grid cells
+by a $Q^2$-bit vector. Store a history by at most $T$ such vectors with
+its length. A short guess is a binary rank. Check the range before
+decoding by division with remainder. For the weighted pair take the
+second radix $s^m$, then check the actual distance threshold. For an
+index use the three factors in the displayed triple count. In both
+cases the input to the counting hash is simply the low $d$ bits of
+the valid rank. Unused rank bits within $g(\ell)$ must be zero.
+The extra verifier padding up to $2^{\ell'}$ is ignored. This gives the hash without
+tabulating a function on an exponentially large domain.
+
+To evaluate the deterministic part of a test, perform the indicated
+field and matrix arithmetic and call only lower tests. For example,
+for an index one may request both the membership and the count tests
+for each of $q$ sites and $q$ values and every bin width through $d$.
+Discard unneeded answers. This list has polynomial length. Scores are
+obtained by scanning the replies and comparing integers of polynomial
+bit length. Even erroneous scores can select at most $L$ values per
+site. The interpolation and root bounds therefore apply on every
+path. If any required format or bound fails, return a fixed default.
+This also bounds the time to produce each argument from its parameters.
+No outer test tabulates a function of its still unknown guess.
+
+
+For a given scale, use one fresh level for all the hash exclusions.
+Suppose an existential test at the smaller scale, with a deterministic
+circuit predicate having access to levels already allocated, can be
+solved with $b$ further levels. Universal tests have the same cost.
+First implement every innermost short test. To implement a test one
+quantifier farther out, compile its deterministic computation, including
+the procedures for inner tests, into a circuit. It now has gates for
+the earlier tables and the first $b$ further levels. Only the newly
+quantified bits are free. The same smaller-scale procedure therefore
+implements this test with $b$ more levels. This induction uses the
+number of nested quantifiers, not the number of calls made in a loop.
+In particular the many preimage tests in a count all use the same
+levels. At most seven such blocks are needed. Starting with exhaustive
+evaluation at depth zero, the resulting bounds are
+\[
+            D_0=0,\qquad D_{i+1}=1+7D_i,\qquad D_1=1,\quad D_2=8 .
+\]
+
+For clarity, the circuit compiler unrolls a clocked computation.
+Each time slice stores the current configuration of polynomial length.
+A query state reads the ordered argument wires. On a wire-dependent
+length the circuit forms all lengths up to the clock bound, routes each
+to the proper bit gate and selects by the actual length. All calls have
+fixed total replies, so unused results are harmless. The encoding
+specifies how to answer malformed strings. Constants in a new predicate
+include the hardwired parameters and earlier groups. The value supplied
+on a free wire is never enumerated by the compiler. Writing all time
+slices and routing choices costs a polynomial in the clock. Polynomial
+clocks hold on every reply path because all loops are bounded and
+invalid data return defaults. At most a fixed number of polynomial
+compositions occur. At the bottom the extra factor $n$ for exhaustive
+evaluation is charged to the original size. In detail,
+$2^{\ell'}\le512g(\ell)$, and each of at most seven nested bottom
+loops over actual guesses costs a factor at most $n$. Within one smaller-scale invocation their
+product is at most $n^7$ in addition to the work per iteration.
+That work may use previously compiled procedures. The seven successive
+outer compilations compose their polynomial bounds a fixed number of times. Hence a single uniform
+polynomial bounds the time and all descriptions. The construction
+worked with an arbitrary initial prefix of levels and arbitrary legal
+replies. Prefix search as in Section~\ref{sec:grid} proves the last
+assertion.
+\end{proof}
+
+\sect{Consequences for uniform, randomized and circuit computation}
+\label{sec:consequences}
+
+\head{Deterministic programs.}
+Fix $A$ throughout. Given a polynomial-time program for $\Om$ on
+$A$-circuits, implement the levels in increasing order. To compute a
+reply at level $i$, replace every lower table gate by the circuit for
+its bit algorithm. It receives the actual query bits on wires, even
+when those bits depend on the unknown input. The resulting circuit has
+only ordinary and $A$-gates. It agrees with the original circuit on
+every input. Consequently the image promise and every legal reply are
+preserved. Now run the supplied program on its description.
+
+This defines the replies consistently, including when a description is
+queried repeatedly. If a circuit has size $b$ in a wire-counting model
+and the substituted macros have size at most $s_0$, the substituted
+circuit has size at most $b(s_0+1)$. Renumbering wires and writing
+explicit addresses costs polynomial time. At each of eight fixed
+levels the bound is a polynomial in the preceding bounds. Applying
+Theorem~\ref{thm:nest} gives $\PP^A=\NP^A$, by the usual unrolling
+of a polynomial-time verifier with oracle gates. Conversely, under
+equality fix three distinct words $u,v,w$. Test membership of $u$
+and $v$ in the image by asking for a preimage. Return the first
+absent word among the two, or $w$ if both occur. In the latter case
+$w$ must be absent whenever the promise holds.
+
+\head{Nonuniform programs.}
+Suppose one polynomial bounds the sizes of omission circuits at all
+description lengths. At length $N$ of the original decision input,
+supply all solver circuits up to the bound needed for the first level.
+Include the multiplexers for variable lengths. The sum of the sizes
+up to any polynomial length remains polynomial in $N$. Substituting
+these circuits first determines a polynomial bound for the next
+level. Repeat for the eight levels. This produces polynomial-size
+decision circuits for $\sat^A$ and hence $\NP^A\subseteq\PP^A/\poly$.
+The argument uses a single choice of advice for all inputs of each
+length. It does not require a way to find that advice. Conversely,
+the two image tests are in $\NP^A$ and polynomial-size circuits
+for them suffice. This proves the last line of Theorem~\ref{thm:main}.
+
+\head{From repeatedly choosing one answer to reliability.}
+Suppose the same legal word is returned with probability at least
+$2/3$. In $2M$ independent trials a strict majority fails to return
+it only if at least $M$ trials miss. For miss count $X$,
+$\E 2^X\le(4/3)^{2M}$, so this probability is at most $(8/9)^M$.
+Taking $M=6t$ suffices for $t\ge1$. A tie can be resolved arbitrarily.
+
+The same conclusion holds for the promise version of Goldreich's
+multi-pseudodeterminism. We recall his plurality amplification
+\cite[Definition~2.1, Proposition~2.2 and Remark~2.3]{multi}. Suppose for a
+known polynomially bounded $a\ge1$ a set of at most $a$ legal words
+has total mass at least $(a+1)/(a+2)$. Some legal word has mass at
+least $(a+1)/(a(a+2))$. Every illegal word has mass at most $1/(a+2)$.
+The gap is at least $1/(a(a+2))$. Estimate frequencies by independent
+trials and return a most frequent word. A deviation of one third of
+the gap for the heavy legal word or either forbidden word has total
+probability at most $2^{-t}$ with $O(a^4(t+1))$ trials by the
+bounded-variable tail inequality \cite{hoeffding}. There is no need
+to know which words these are. On off-promise inputs every answer
+is legal.
+
+\head{From reliability to verified search.}
+Aaronson, Buhrman and Kretschmer \cite[Proposition~21]{abk} fix
+a successful tape for an entire length to obtain nonuniform circuits.
+Here we draw a fresh common tape at each level and verify the final
+witness uniformly. There is a potential circularity here.
+An amplified program can itself be part of a later description. Asking
+for enough accuracy to cover all descriptions of one final length,
+before computing that length, gives no valid bound. Instead fix an
+original input length and a target error $2^{-t}$. Let $b$ bound
+unexpanded descriptions on all paths, including those in witness
+search and those presented on wires. At stage $i$ let $V_i$ bound
+the expanded descriptions \emph{after} substituting all earlier
+tape-fixed implementations. Choose the precision
+\begin{equation}\label{eq:precision}
+                         m_i=V_i+t+4 .
+\end{equation}
+Draw a fresh tape long enough for all lengths through $V_i$, using
+a prefix for shorter runs. The tape defines a deterministic answer
+function. Conditional on the earlier tapes, at most $2^{V_i+1}$
+descriptions need be covered. The probability that even one promised
+description receives an illegal reply is at most
+$2^{V_i+1-m_i}=2^{-t-3}$. This bound counts all strings of the allowed
+lengths and so covers descriptions selected adaptively or with
+wire-dependent arguments. A union bound over eight stages gives
+failure at most $2^{-t}$.
+
+For an explicit size recurrence, let $S_0=0$, take $V_i$ to be a fixed
+polynomial upper bound on encoding a circuit of size $b(1+S_{i-1})$,
+and bound $S_i$ by the larger of $S_{i-1}$ and a fixed polynomial in
+$b,V_i,m_i$ for the new bit algorithm. The latter includes compilation,
+length selection, the clocked reliable solver and hardwired random bits.
+Bounds may be chosen from clocks alone, independently of the realized
+tapes. Depth eight keeps all sizes polynomial in the original length
+and $t$. Conditioning does not require testing whether an earlier
+tape was good.
+
+If none of the stages fails, the implemented functions on the
+bounded descriptions extend to a legal family. Extend in increasing
+order, keeping the implemented replies on all needed descriptions.
+Their embedded earlier queries are already covered by the raw length
+bound. Elsewhere choose any legal answer. Theorem~\ref{thm:nest}
+then supplies a witness on positive inputs. Check it directly and
+reject on a failed check. This gives one-sided error, hence
+$\NP^A=\RP^A$.
+
+\head{From randomized decision back to a canonical answer.}
+If $\NP^A\subseteq\BPP^A$, decide membership of $u$ and $v$ in the
+image with error at most $1/12$ per test. Use the same rule as in
+the deterministic case. With probability at least $5/6$ it returns
+the legal answer dictated by the exact tests, even if the two tests
+share their random bits. This proves
+Theorem~\ref{thm:main}, including the equivalence of its middle lines.
+
+\begin{corollary}\label{cor:ph}
+A deterministic polynomial-time solver gives $\PH=\PP$ and
+deterministic polynomial-time search for every polynomially balanced
+witness relation with a deterministic polynomial-time verifier. A reliable or pseudodeterministic polynomial-time
+solver gives $\PH=\BPP$ and randomized polynomial-time search for these
+relations with deterministic verification and failure at most $2^{-t}$
+on positive inputs in time polynomial in the input length and $t$.
+Polynomial-size solver circuits give $\PH=\Sigma_2^{\PP}=\Pi_2^{\PP}$
+and polynomial-size circuits for witness search.
+\end{corollary}
+\begin{proof}
+For witness search encode the witness and its length in a fixed
+polynomial number of bits. Decide the prefix questions and check
+the returned witness. In the randomized case one choice of the eight
+tapes covers the whole prefix search by~\eqref{eq:precision}. The
+deterministic case now follows by induction
+on the levels of the hierarchy. For the randomized case we show first
+that if $L\in\BPP$ and $\NP\subseteq\BPP$, then $\NP^L\subseteq\BPP$. Amplify the $L$ algorithm
+and draw one tape making it simultaneously correct, with probability
+at least $11/12$, on all query strings of length at most the outer
+clock. This uses the same length union bound as~\eqref{eq:precision}.
+Given that tape as additional input the remaining question is an NP
+question. Solve it with error at most $1/12$. This argument deals
+with all nondeterministic branches at once. Induct through the fixed
+levels to get $\PH\subseteq\BPP$.
+
+For the reverse containment we recall Lautemann's proof \cite{lau}.
+Amplify a bounded-error algorithm until its error is less than
+$1/(2(m+1))$, where $m$ is the amplified random tape length. This is
+possible because the tape length grows linearly in the repetition
+count while the error decreases exponentially. Let $S\subseteq\bits^m$
+be the accepting tapes. On a positive input, some $m+1$ translates of
+$S$ cover the cube. Indeed for independent uniform shifts the expected
+number of uncovered points is at most $2^m2^{-(m+1)}<1$. On a
+negative input even the sum of the translated sizes is below $2^m$.
+Guess the shifts and universally test coverage of a point. This places
+the language in $\Sigma_2^{\PP}$.
+
+Finally use the Karp--Lipton collapse with the witness-circuit
+argument of Hopcroft, in the second-level form due to Sipser
+\cite{kl,cai}. Theorem~\ref{thm:main}
+gives polynomial-size circuits for NP. Apply them successively to
+prefix questions to obtain witness circuits. In a $\Pi_2^{\PP}$
+predicate $\forall y\,\exists z\,R(x,y,z)$, a positive input $x$
+therefore admits one polynomial-size circuit $C$ sending every $y$
+to a suitable $z$. Guess $C$ and check $\forall y\,R(x,y,C(y))$.
+This is exact on both positive and negative inputs. Thus
+$\Pi_2^{\PP}\subseteq\Sigma_2^{\PP}$. Taking complements gives equality,
+and higher quantifiers can be absorbed one at a time.
+\end{proof}
+
+The polynomial hierarchy consequence concerns fixed levels. A
+polynomial number of successive substitutions need not have a polynomial
+size bound. The proof gives no corresponding conclusion about unrestricted
+polynomial space. It also gives no algorithm for computing the advice in
+the nonuniform line.
+
+\sect{When a table of answers is weaker than a program}
+\label{sec:oracle}
+
+Even a reduction making many adaptive calls to a fixed table cannot
+in general emulate the access pattern of Theorem~\ref{thm:nest}.
+We give an oracle construction for the same function $k(r)$. This
+result concerns level one only. The planted word and the coupling
+of legal replies are closely related to Ben Daniel's comparator
+construction \cite[Definition~11.2, Theorem~11.4 and Lemma~11.5]{bd}.
+Here we need a second estimate for circuits with very few free inputs,
+a hybrid for coherent access, and an effective choice of the oracle pair.
+
+\begin{theorem}\label{thm:barrier}
+There is a computable set $A$ and a computable legal level-one table
+$B$ for all two-valued omission queries on $A$-circuits such that
+$\mathsf{UP}^A\not\subseteq\mathsf{BQP}^{A,B}$.
+\end{theorem}
+\begin{proof}
+Place at most one word of each length in $A$. On input $1^n$ the
+language asks whether there is a word of length $n$ in $A$. Guessing
+the word gives an unambiguous verifier. Use polynomial-time uniform
+circuits generated independently of the oracles, with reversible
+gates, Hadamards, coherent bit queries and final measurement. An
+oracle gate maps $(x,b)$ to $(x,b\oplus O(x))$. On malformed table
+requests it acts as the identity. The usual real simulation with
+Toffoli and Hadamard gates \cite[Theorem~2]{aharonov} applies because
+an oracle permutation acts identically on the real and imaginary
+parts. For an alternative standard universal gate basis, first amplify
+the gap and then approximate each ordinary gate to inverse polynomial
+error so the sum of the operator-norm errors is less than half the spare
+acceptance gap.
+Oracle gates are retained exactly.
+
+Enumerate primitive recursive generators of explicit circuit tables
+together with a clock exponent $b\ge1$ and a starting length.
+Each step consists of a bit query and a gate. Identity operations
+allow either to be omitted. Impose the bound $n^b$ on steps and
+address sizes, defaulting to rejection on invalid data. This includes
+every polynomial-time uniform family beyond some starting length.
+Indeed a clocked generator can be simulated by bounded iteration,
+and expanding each gate on basis labels takes only a finite loop
+over exponentially many labels. The expansion is for enumeration
+only. The clock charges the actual steps and addresses.
+Invalid requests become dummy queries under the expansion. A valid
+request of length at most $n^b$ contains a complete description of
+at most that length, including its base-query wires. A polynomial
+change of encoding can be absorbed by increasing $b$.
+
+Choose $n$ larger than both the starting length and the preceding
+frozen cutoff. Compare the empty extension through length $n^b$ with
+the $2^n$ extensions adding exactly one new word of length $n$.
+All shorter frozen choices agree.
+
+For each new description in the clock range, separately choose a legal
+baseline reply minimizing the number of alternative worlds in which
+that reply becomes illegal. Use it wherever legal and any legal reply
+elsewhere. Let $p_r=2^{1-k(r)}$. In every world at most a fraction
+$p_r$ of words are illegal, including worlds outside the promise.
+Averaging over baseline-legal words bounds the fraction of alternatives
+where this reply changes by $p_r/(1-p_r)$. A second bound follows by
+running the baseline circuit on all $2^r$ inputs. If none of those
+computations queries the added word, the entire function and hence
+legality are unchanged. At most $2^r n^b$ words are queried across
+these computations. For this fixed address the fraction of changed
+answers is thus at most
+\[
+               \min\left\{\frac{p_r}{1-p_r},\ 2^{r-n}n^b\right\}.
+\]
+The same bound holds for its individual output bits. For $r<n/2$
+the second term suffices. For $r\ge n/2$ the first is
+$2^{-\Omega(\log^2 n)}$. Base addresses change on at most a fraction
+$2^{-n}$. Let $\delta$ bound all these per-address fractions.
+
+For completeness, apply the query hybrid argument of Bennett,
+Bernstein, Brassard and Vazirani \cite[Theorem~3.3]{bbbv}. At a
+baseline query, the mean squared amplitude mass on changed addresses
+is at most $\delta$ by linearity. If $P$ projects onto the addresses
+where the two query operators differ, then
+$\|(O'-O)\psi\|\le 2\|P\psi\|$. Cauchy--Schwarz bounds the mean
+of this norm by $2\sqrt\delta$.
+Telescope with a baseline prefix and an alternative suffix. Unitaries
+in the suffix preserve norm. Over the alternative worlds the mean
+distance of final states is at most $2n^b\sqrt\delta$, hence the
+mean absolute difference of acceptance probabilities is at most
+$4n^b\sqrt\delta$. Indeed the difference of squared norms after
+projection onto acceptance is bounded by twice the state distance.
+Intermediate measurements can be deferred.
+
+Use the maximum of the displayed rational bounds over the clock
+range and $2^{-n}$ for $\delta$. Increase $n$ until
+$2304 n^{2b}\delta<1$, so the last bound is below $1/12$. Either
+baseline acceptance is at least $13/24$ or a positive alternative
+has acceptance below $5/8$. Thus one can find a defeating extension
+without exact comparisons of real numbers. Enumerate all extensions
+that preserve sparsity, earlier choices and legality through the new
+cutoff. Estimate $96$ times acceptance to within one unit. Freeze
+the first empty-at-$n$ extension scoring at least $50$ or positive
+extension scoring at most $62$. One exists since $96(13/24)=52$
+and $96(5/8)=60$. Its acceptance is respectively above $1/3$ or
+below $2/3$.
+
+For this estimate, accumulate integer path amplitudes, replacing
+each Hadamard by its unnormalized sum and difference. Each such gate
+contributes a common scalar. Divide the sum of squared accepting
+weights by the total squared weight and round down after multiplying
+by $96$. Descriptions at the new cutoff cannot query longer words.
+Thus later stages preserve the failure, and iterating until an address
+is frozen computes its bit. Every generator recurs with arbitrarily
+large starting lengths.
+\end{proof}
+
+The oracle $B$ in this theorem need not have a polynomial-time
+implementation from $A$. If it did, the relativized deterministic
+line of Theorem~\ref{thm:main} would apply. Thus the separation isolates
+the use of program descriptions. It does not rule out a nonrelativizing
+ordinary reduction. The quantifier on $B$ is existential. For instance,
+a different table could reveal satisfiability of any given verifier
+encoded as unused gates of a constant $0000$ circuit on two inputs.
+Both $0100$ and $1100$ are legal, so the first reply bit is available.
+
+\head{A length qualification for random replies.}
+The large-stretch observation of Ilango, Li and Williams \cite{ilw}
+and Chung et al.\ \cite{cgl}, as credited in \cite[Section~1]{gls},
+needs care here. Consider a deterministic polynomial-time reduction
+with base access making at most $p(N)$ calls to level one,
+where $p(N)\ge1$ is a polynomial bound.
+Cache full replies by description, using fresh independent uniform
+words on first encounters.
+If every new query has illegal fraction at most $1/D$, then at most
+$d$ queries give error at most $d/D$ for a deterministic reduction
+correct for every legal table. Indeed until an illegal reply occurs
+the transcript extends to a legal table. The same proof works with
+varying bounds whose sum is small on every path.
+
+For $p(N)$ calls on an outer input of length $N$, solve exactly those
+with $k(r)<\llog(12p(N))$ by enumerating all inputs, returning any word off promise, and guess
+on the others. The aggregate
+error is at most $1/6$. The small calls have
+$r\le2^{O(\sqrt{\log N})}$, so exhaustion gives time
+$2^{N^{o(1)}}$ times a polynomial. This yields a polynomial simulation
+if the small calls have only $O(\log N)$ free inputs. In general,
+$r=\lceil\llog(N+2)\rceil^2$ already has $2^{k(r)}=N^{o(1)}$ but
+superpolynomial $2^r$. On $N$ distinct descriptions with two image
+points at this width, independent guesses are simultaneously legal
+with probability $(1-2^{1-k(r)})^N=o(1)$. A high success rate on an
+individual long instance therefore gives no unrestricted polynomial
+simulation by this argument.
+
+Nor does the uniform bound $2^{1-k}$ by itself supply an accurate
+upper estimate of the actual failure probability. On promise, that
+probability is $2^{-k}$ for a constant circuit and $2^{1-k}$ for a
+two-valued one. The difference matters when $2^k$ is small compared
+with the number of calls. We draw no general interactive-proof
+containment from this bound.
+
+\sect{Interpretation and open questions}
+The census uses the smallest image promise that supports this
+construction. With one possible output, evaluation at any input
+identifies the unique forbidden word. With two, a single exceptional
+input can hide a second value. The reduction exploits families of
+related instances with a common hidden answer vector. No particular
+reply must reveal a correct bit. A collection of exclusions confines
+the vector, and computation on that implicit collection turns the
+constraint into a witness.
+
+Three questions remain. First, how many levels are necessary for the
+logarithm-squared width in a reduction valid for every base oracle
+and every legal table family? Theorems~\ref{thm:nest} and~\ref{thm:barrier}
+leave a gap between one and eight. Second, can the effect of a
+uniform program be recovered from weaker guarantees about its
+distribution of replies? The proof uses exponentially adjustable
+reliability to fix entire tables simultaneously. It does not show this
+is necessary. In particular, can a substantially
+weaker success guarantee still yield a single legal choice with high
+probability for all the circuits used at one level? Third, which other approximation problems
+permit an internal call to earlier answers without increasing the free
+input length? A general criterion would need to account for verification
+cost, the encoding of the input and whether several replies describe
+one consistent object.
+
+The simulations relativize to a common oracle. The characterizations
+classify the resources needed for this search. Whether any of the
+four efficient solvers exists remains open.
+
+\sect{Scope of the formal verification}
+\label{sec:lean}
+The companion development uses Lean 4.12.0 and Mathlib. For the
+deterministic reduction, the most informative statement is
+\texttt{Om.history\_decides}. It quantifies over $\ell\ge512$, a
+Boolean verifier on $2^\ell$ bits, and replies indexed by the literal
+list of previous groups, the census, a set of field points and a
+matrix. It assumes that the corresponding padded query receives a
+legal word whenever the history fits the stage and group bounds.
+It concludes that the search returns true exactly when some input
+passes the verifier. The hypothesis supplies no true census, decoder,
+weight estimate or correct index. The theorem uses the actual binary
+fields and numerical parameters of~\eqref{eq:outer}--\eqref{eq:inner}.
+
+The decoder uses column elimination and a coefficient search.
+Theorems \texttt{Om.interpolation}, \texttt{Om.rr\_exact} and
+\texttt{Om.interpolation\_charge} verify the constructed polynomial,
+the complete list of bounded-degree roots and a bound on symbol tests
+and final checks. The branch estimate uses multiplicity and therefore
+also covers repeated factors in characteristic two.
+
+Theorem \texttt{Om.program\_eq} identifies the seven-level program
+with the finite search. Substituting the smaller reduction and the
+final exhaustive tests, \texttt{Om.nested\_witness} finds a witness
+on every positive instance given legal replies at both scales.
+
+Theorem \texttt{Om.net\_scan\_error} constructs prefix restrictions,
+group tests, the counter, padding checks and binary hash. It counts
+expanded descriptions after each tape prefix. Failure on eight tapes
+has probability at most $2^{-t}$ given bounded circuits for the
+smaller predicates encountered, correct implementations of earlier
+calls and the required reliability on each expanded description.
+Theorem \texttt{Om.poly\_raw} gives a polynomial length bound in the
+padded input and verifier sizes.
+
+Theorem \texttt{Om.all\_sizes} bounds repetitions by one polynomial
+over all input lengths. It charges every tabulated entry, final guess
+and repeated predicate in the greedy scan. Local operations count as
+units. Theorem \texttt{Om.clocked\_search} builds the smaller circuits
+from supplied register programs, including calls whose length and
+content depend on input wires.
+
+For Corollary~\ref{cor:ph}, \texttt{Om.translated\_iff} includes the
+amplification for the covering test. Given prefix circuits,
+\texttt{Om.skolem\_circuit} builds one circuit for all universal inputs.
+The separate random-reply bound \texttt{Om.cached\_error} charges
+only fresh questions.
+
+For Theorem~\ref{thm:barrier}, \texttt{Om.fixed\_separation} gives one
+explicit sparse oracle and legal table. Against this pair, every
+primitive recursively generated family of the indicated gates with
+an eventual polynomial bound on steps and address sizes fails at
+arbitrarily large lengths. The code implements enumeration, integer
+simulation and finite extension. The passage from standard quantum
+machines to this gate model is a written argument.
+
+The supplement also constructs the shorter verifiers. Theorem
+\texttt{Om.uniform\_witness} starts from a circuit with at most
+$2^\ell$ inputs, $\ell\ge2^{512}$, one outer table and seven inner
+tables. Its hypothesis \texttt{legalStack} requires legality on all
+circuits of each specified input and output width, interpreting each inner interface by the original
+instance and earlier runs. The conclusion equates acceptance of the
+constructed prefix witness with existence of a witness.
+Theorems \texttt{Om.table\_causal} and \texttt{Om.legal\_extension}
+verify the order of dependence and existence of a completion
+from any legal outer table.
+The inner interfaces here are local to the instance. Section~\ref{sec:compile}
+explains how to substitute their computations before querying shared
+ordinary tables.
+
+For the specified digit order, \texttt{Om.weight\_input} and
+\texttt{Om.index\_input} verify the counting hashes on the low guess
+wires, including rejection of unused ranks. Theorem
+\texttt{Om.emitted\_test} connects the output of the description
+writer on serialized parameters to the parsed circuit, its size
+and its action on every padded guess. It is a circuit with two
+virtual operations, reading earlier answers and reducing the resulting
+row. The bound \texttt{Om.generation\_clock} covers execution of the
+writer with its script supplied. Theorem \texttt{Om.generated\_search}
+uses a linked sequence of bounded implementations with the specified
+services and enough capacity. The schedule bound \texttt{Om.one\_clock}
+assumes polynomial costs for the local operations.
+
+The formal algorithms permit abstract choices of field coordinates
+and orders. The proofs do not identify them byte for byte with the
+concrete conventions in the text. Building the script, serializing its
+input, expanding the two operations on arbitrary replies, and charging
+their bit costs use the written uniform simulation. The class
+equivalences in Theorem~\ref{thm:main} and the consequences in
+Corollary~\ref{cor:ph} also rely on the written proofs.
+
+\section*{Acknowledgment}
+The author supplied the main mathematical ideas. AI assisted with proofs, literature review, writing and computational checks.
+
+\begin{thebibliography}{99}
+\raggedright
+\setlength{\itemsep}{4pt}
+
+\bibitem{abk}
+S.~Aaronson, H.~Buhrman and W.~Kretschmer.
+A qubit, a coin, and an advice string walk into a relational problem.
+In \emph{ITCS 2024}, LIPIcs 287, article~1.
+\doi{10.4230/LIPIcs.ITCS.2024.1}.
+
+\bibitem{agl}
+H.~Aaronson, T.~Gur and J.~Li.
+Pseudo-deterministic quantum algorithms.
+\href{https://arxiv.org/abs/2602.17647v1}{arXiv:2602.17647v1}, 2026.
+
+\bibitem{aharonov}
+D.~Aharonov.
+A simple proof that Toffoli and Hadamard are quantum universal.
+\href{https://arxiv.org/abs/quant-ph/0301040v1}{arXiv:quant-ph/0301040v1}, 2003.
+
+\bibitem{alon}
+N.~Alon, M.~Dietzfelbinger, P.~B.~Miltersen, E.~Petrank and G.~Tardos.
+Linear hash functions. \emph{Journal of the ACM} 46(5), 667--683, 1999.
+\doi{10.1145/324133.324179}.
+
+\bibitem{at}
+V.~Arvind and J.~Tor\'an.
+Sparse sets, approximable sets, and parallel queries to NP.
+\href{https://eccc.weizmann.ac.il/report/1998/027/}{ECCC TR98-027}, 1998.
+
+\bibitem{bd}
+S.~Ben Daniel.
+Consequences of polylogarithmic membership comparability for SAT.
+\href{https://arxiv.org/abs/2609.34952v1}{arXiv:2609.34952v1}, 2026.
+
+\bibitem{be}
+S.~Ben-David and M.~H.~Ebtehaj.
+Faux determinism. In \emph{CCC 2026}, LIPIcs 383, 39:1--39:25, 2026.
+\doi{10.4230/LIPIcs.CCC.2026.39}.
+
+\bibitem{bbbv}
+C.~H.~Bennett, E.~Bernstein, G.~Brassard and U.~Vazirani.
+Strengths and weaknesses of quantum computing.
+\emph{SIAM Journal on Computing} 26(5), 1510--1523, 1997.
+\doi{10.1137/S0097539796300933}.
+
+\bibitem{cai}
+J.-Y.~Cai. $S_2^p\subseteq\mathsf{ZPP}^{\NP}$.
+\href{https://eccc.weizmann.ac.il/report/2001/030/}{ECCC TR01-030}, 2001.
+
+\bibitem{cgl}
+E.~Chung, A.~Golovnev, Z.~Li, M.~Obremski, S.~Saraogi and
+N.~Stephens-Davidowitz.
+The hardness of range avoidance for randomized algorithms implies
+Minicrypt.
+\href{https://eccc.weizmann.ac.il/report/2023/193/}{ECCC TR23-193}, revision~1.
+
+\bibitem{gl}
+S.~Ghentiyala and Z.~Li.
+Hierarchies within TFNP: Building blocks and collapses.
+\href{https://arxiv.org/abs/2507.21550v3}{arXiv:2507.21550v3}, 2026.
+
+\bibitem{gls}
+S.~Ghentiyala, Z.~Li and N.~Stephens-Davidowitz.
+Range avoidance, Arthur--Merlin, and TFNP.
+\href{https://eccc.weizmann.ac.il/report/2025/210/}{ECCC TR25-210},
+revision 1, 20 September 2026.
+
+\bibitem{gh}
+C.~Gla{\ss}er and L.~A.~Hemaspaandra.
+A moment of perfect clarity I: The parallel census technique.
+\href{https://arxiv.org/abs/cs/0007025}{arXiv:cs/0007025}, 2000.
+
+\bibitem{multi}
+O.~Goldreich.
+Multi-pseudodeterministic algorithms.
+\href{https://eccc.weizmann.ac.il/report/2019/012/revision/2/}{ECCC TR19-012}, revision~2, 2025.
+
+\bibitem{gt}
+O.~Goldreich and R.~Tell.
+Complexity theoretic implications of pseudodeterministic algorithms for
+PPT-search problems.
+\href{https://eccc.weizmann.ac.il/report/2025/011/}{ECCC TR25-011}, 2025.
+
+\bibitem{gs}
+V.~Guruswami and M.~Sudan.
+List decoding algorithms for certain concatenated codes.
+In \emph{STOC 2000}, 2000. \doi{10.1145/335305.335327}.
+
+\bibitem{hoeffding}
+W.~Hoeffding.
+Probability inequalities for sums of bounded random variables.
+\emph{Journal of the American Statistical Association} 58(301), 13--30, 1963.
+\doi{10.1080/01621459.1963.10500830}.
+
+\bibitem{ilw}
+R.~Ilango, J.~Li and R.~Williams.
+Indistinguishability obfuscation, range avoidance, and bounded arithmetic.
+\href{https://eccc.weizmann.ac.il/report/2023/038/}{ECCC TR23-038}, 2023.
+
+\bibitem{kl}
+R.~M.~Karp and R.~J.~Lipton.
+Some connections between nonuniform and uniform complexity classes.
+In \emph{STOC 1980}, 302--309, 1980. \doi{10.1145/800141.804678}.
+
+\bibitem{kkmp}
+R.~Kleinberg, O.~Korten, D.~Mitropolsky and C.~H.~Papadimitriou.
+Total functions in the polynomial hierarchy.
+In \emph{ITCS 2021}, LIPIcs 185, 44:1--44:18, 2021.
+\doi{10.4230/LIPIcs.ITCS.2021.44}.
+
+\bibitem{lau}
+C.~Lautemann.
+BPP and the polynomial hierarchy.
+\emph{Information Processing Letters} 17(4), 215--217, 1983.
+\doi{10.1016/0020-0190(83)90044-3}.
+
+\bibitem{leit}
+L.~Leitmeir.
+Functional NP query compression is equivalent to P = NP.
+Zenodo preprint, 26 November 2026.
+\doi{10.5281/zenodo.24570685}.
+
+\bibitem{ly}
+J.~Li and T.~Yang.
+Generalized range avoidance, collision avoidance, and reductions.
+\href{https://arxiv.org/abs/2612.15900v1}{arXiv:2612.15900v1}, 2026.
+
+\bibitem{ln}
+R.~Lidl and H.~Niederreiter.
+\emph{Finite Fields}. Second edition, Cambridge University Press, 1997,
+Chapter~3.
+
+\bibitem{lors}
+Z.~Lu, I.~C.~Oliveira, H.~Ren and R.~Santhanam.
+On the complexity of avoiding heavy elements.
+In \emph{FOCS 2024}, 2024. \doi{10.1109/FOCS61266.2024.00140}.
+\href{https://www.dcs.warwick.ac.uk/~igorcarb/documents/papers/LORS24.pdf}{Full version}.
+
+\bibitem{pab}
+C.~Pabbaraju. The optimal sample complexity of multiclass and list learning.
+\href{https://arxiv.org/abs/2604.24749v5}{arXiv:2604.24749v5}, 2026.
+
+\bibitem{rr}
+R.~M.~Roth and G.~Ruckenstein.
+Efficient decoding of Reed--Solomon codes beyond half the minimum distance.
+\emph{IEEE Transactions on Information Theory} 46(1), 246--257, 2000.
+\doi{10.1109/18.817522}.
+
+\bibitem{siv}
+D.~Sivakumar. On membership comparable sets.
+\emph{Journal of Computer and System Sciences} 59(2), 270--280, 1999.
+\doi{10.1006/jcss.1999.1653}.
+
+\bibitem{sudan}
+M.~Sudan.
+Decoding of Reed Solomon codes beyond the error-correction bound.
+\emph{Journal of Complexity} 13(1), 180--193, 1997.
+\doi{10.1006/jcom.1997.0439}.
+\end{thebibliography}
+\end{document}

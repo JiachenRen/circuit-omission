@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+type: software
+message: If you use this work in research, publications or software, you must cite the accompanying
+  preprint and include its Zenodo DOI. https://doi.org/10.5281/zenodo.25312591
+title: Reproducibility materials for Omitting a word from a two-valued circuit
+authors:
+- family-names: Ren
+  given-names: Jiachen
+  orcid: https://orcid.org/0009-0003-6606-5413
+  affiliation: Southwest Petroleum University, China
+version: v1.0.0
+date-released: '2026-12-17'
+repository-code: https://github.com/JiachenRen/circuit-omission
+url: https://doi.org/10.5281/zenodo.25312591
+preferred-citation:
+  type: article
+  title: Omitting a word from a two-valued circuit
+  authors:
+  - family-names: Ren
+    given-names: Jiachen
+    orcid: https://orcid.org/0009-0003-6606-5413
+    affiliation: Southwest Petroleum University, China
+  journal: Zenodo (preprint)
+  doi: 10.5281/zenodo.25312591
+  url: https://doi.org/10.5281/zenodo.25312591
+  year: 2026
